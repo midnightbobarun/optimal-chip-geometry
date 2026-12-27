@@ -126,6 +126,21 @@ glue, no Velcro); self-intersecting or non-manufacturable outlines are
 rejected, not scored. The test suite includes a bowl-with-glue candidate
 proving rejection.
 
+## Cross-condition check: training on smooth salsa
+
+Re-running evolution with identical settings but smooth training salsa
+produces a different champion: triangular outline (3rd harmonic ≈ 0.31),
+maximum-depth cup (0.38), no rim at all, cup centre offset toward the
+leading edge (−0.13), aspect ≈ 1.10, friction ≈ 0.45. It still dominates
+the controls on holdout (retained 28.4% chunky / 26.7% smooth; Cohen's
+d = 4.46 / 4.90 vs. the commercial scoop), so the result is not an artifact
+of one training salsa. Head-to-head on holdout seeds, however, the
+chunky-trained champion beats the smooth-trained champion on *both*
+salsas, including smooth (30.4% vs. 26.7% retained): chunky training found
+the more general geometry, and smooth evolution converged to a strong but
+inferior local optimum rather than a smooth specialist. Cup depth at the
+constraint limit is the one feature both champions agree on.
+
 ## Architecture
 
 ```
