@@ -8,6 +8,8 @@ the evolved champion against real chip shapes on holdout conditions.
 The comedy is in the rigor. The presentation is deadpan. The salsa is
 particles.
 
+**Live:** https://midnightbobarun.github.io/optimal-chip-geometry/
+
 ## TL;DR, in plain language
 
 We taught a computer to design a tortilla chip by trial and error: invent
@@ -41,13 +43,14 @@ Then open the URL Vite prints (default http://localhost:5173).
   coloured by final fate (retained / splashed / dripped / remained in bowl).
 - Export results as JSON/CSV and the champion mesh as OBJ/STL.
 
-## Deploying to GitHub Pages (later)
+## Deploying to GitHub Pages
 
-The build uses relative asset paths (`base: "./"` in `vite.config.ts`), so
-it works from a Pages project subpath. A manual-trigger workflow lives at
-`.github/workflows/deploy-pages.yml`. To go live: make the repository
-public (or use a plan with private Pages), set Settings → Pages → Source to
-"GitHub Actions", then run the workflow from the Actions tab.
+Live at https://midnightbobarun.github.io/optimal-chip-geometry/ — the
+repository is public, Pages source is "GitHub Actions", and
+`.github/workflows/deploy-pages.yml` (manual trigger) tests, builds, and
+deploys. The build uses relative asset paths (`base: "./"` in
+`vite.config.ts`), so it works from the Pages project subpath. Re-run the
+workflow from the Actions tab to redeploy after changes.
 
 ## Reproduce the headline comparison
 
