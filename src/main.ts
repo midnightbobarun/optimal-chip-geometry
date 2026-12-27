@@ -7,6 +7,9 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
 import "./style.css";
 import {
   ANTI_CHEESE_RULES,
@@ -138,8 +141,25 @@ renderer.domElement.addEventListener(
 // Post: a whisper of bloom on the highlights. Unnecessarily good, as ordered.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.14, 0.6, 0.9);
+// SSAO + depth of field: the full "someone has something to prove" stack.
+// Skipped on narrow viewports so phones do not melt for a chip experiment.
+if (viewer.clientWidth >= 700) {
+  const ssao = new SSAOPass(scene, camera, 640, 430);
+  ssao.kernelRadius = 10;
+  ssao.minDistance = 0.004;
+  ssao.maxDistance = 0.09;
+  composer.addPass(ssao);
+}
+const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.16, 0.6, 0.9);
 composer.addPass(bloom);
+if (viewer.clientWidth >= 700) {
+  const bokeh = new BokehPass(scene, camera, {
+    focus: 6.6,
+    aperture: 0.00055,
+    maxblur: 0.005,
+  });
+  composer.addPass(bokeh);
+}
 composer.addPass(new SMAAPass());
 const gradePass = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
@@ -165,7 +185,8 @@ const gradePass = new ShaderPass({
       colour.b = texture2D(tDiffuse, vUv - offset).b;
       // Vibrance: salsa should look like it means it.
       float luma = dot(colour, vec3(0.299, 0.587, 0.114));
-      colour = mix(vec3(luma), colour, 1.14);
+      colour = mix(vec3(luma), colour, 1.2);
+      colour = smoothstep(vec3(-0.06), vec3(1.06), colour);
       // Warm the highlights, cool the shadows. Cinema.
       colour += vec3(0.035, 0.012, -0.02) * smoothstep(0.45, 1.0, luma);
       colour += vec3(-0.012, 0.0, 0.025) * smoothstep(0.45, 0.0, luma);
@@ -196,6 +217,15 @@ scene.add(rimLight);
 const fill = new THREE.DirectionalLight(0xdde8ff, 0.45);
 fill.position.set(-3, -4, 3);
 scene.add(fill);
+// Fake Lumen: hemisphere bounce plus a warm point light pretending the
+// table is bouncing sunlight back into the bowl. Shameless, effective.
+scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a6238, 0.5));
+const bounce = new THREE.PointLight(0xffb36b, 6, 7, 2);
+bounce.position.set(0.6, -2.2, 0.4);
+scene.add(bounce);
+const salsaGlow = new THREE.PointLight(0xff5a3c, 1.6, 3.5, 2);
+salsaGlow.position.set(0, 0, 0.55);
+scene.add(salsaGlow);
 
 /** Deterministic procedural canvas texture (seeded, like everything else). */
 function canvasTexture(
@@ -360,9 +390,26 @@ const limeTexture = canvasTexture(256, (ctx) => {
 }, 67);
 
 // Ground (the table; splash zone).
+const tableReflection = new Reflector(new THREE.CircleGeometry(9, 64), {
+  clipBias: 0.003,
+  textureWidth: 1024,
+  textureHeight: 1024,
+  color: 0x9a8f80,
+});
+tableReflection.position.z = -0.738;
+scene.add(tableReflection);
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(9, 64),
-  new THREE.MeshStandardMaterial({ map: tableTexture, roughness: 0.72, metalness: 0 }),
+  new THREE.MeshPhysicalMaterial({
+    map: tableTexture,
+    roughness: 0.42,
+    metalness: 0,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.3,
+    transparent: true,
+    opacity: 0.84,
+    envMapIntensity: 0.5,
+  }),
 );
 ground.position.z = -0.73;
 ground.receiveShadow = true;
@@ -474,6 +521,162 @@ scene.add(placemat);
   cone.position.set(1.5, -1.1, 2.6);
   cone.rotation.set(0.42, 0.24, 0);
   scene.add(cone);
+}
+
+// Animated fake caustics dancing on the placemat. Physics was not consulted.
+const causticsTexture = canvasTexture(256, (ctx, rng) => {
+  ctx.fillStyle = "#000000";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = "rgba(255, 230, 180, 0.8)";
+  for (let i = 0; i < 90; i++) {
+    ctx.lineWidth = 0.8 + rng() * 2.2;
+    ctx.beginPath();
+    const x = rng() * 256;
+    const y = rng() * 256;
+    const r = 8 + rng() * 30;
+    ctx.arc(x, y, r, rng() * Math.PI, rng() * Math.PI + 1.6);
+    ctx.stroke();
+  }
+}, 83);
+causticsTexture.wrapS = THREE.RepeatWrapping;
+causticsTexture.wrapT = THREE.RepeatWrapping;
+causticsTexture.repeat.set(2, 2);
+const caustics = new THREE.Mesh(
+  new THREE.CircleGeometry(2.7, 48),
+  new THREE.MeshBasicMaterial({
+    map: causticsTexture,
+    transparent: true,
+    opacity: 0.16,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }),
+);
+caustics.position.z = -0.714;
+scene.add(caustics);
+
+// Dust motes drifting in the light cone. Niagara could never (it could).
+const DUST_COUNT = 340;
+const dustBase = new Float32Array(DUST_COUNT * 3);
+const dustPhase = new Float32Array(DUST_COUNT);
+{
+  const dustRng = mulberry32(101);
+  for (let i = 0; i < DUST_COUNT; i++) {
+    dustBase[i * 3] = (dustRng() - 0.5) * 4.6;
+    dustBase[i * 3 + 1] = (dustRng() - 0.5) * 4.6;
+    dustBase[i * 3 + 2] = dustRng() * 3.4 - 0.4;
+    dustPhase[i] = dustRng() * Math.PI * 2;
+  }
+}
+const dustGeometry = new THREE.BufferGeometry();
+dustGeometry.setAttribute(
+  "position",
+  new THREE.BufferAttribute(new Float32Array(dustBase), 3),
+);
+const dust = new THREE.Points(
+  dustGeometry,
+  new THREE.PointsMaterial({
+    color: 0xffe9c4,
+    size: 0.035,
+    transparent: true,
+    opacity: 0.4,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  }),
+);
+scene.add(dust);
+
+// Lens flare + anamorphic streak, because the sun is also showing off.
+{
+  const flareTexture = canvasTexture(256, (ctx) => {
+    const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gradient.addColorStop(0, "rgba(255, 244, 214, 1)");
+    gradient.addColorStop(0.25, "rgba(255, 214, 150, 0.45)");
+    gradient.addColorStop(1, "rgba(255, 200, 120, 0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 256, 256);
+  }, 103);
+  const flare = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: flareTexture,
+      transparent: true,
+      opacity: 0.5,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  flare.position.set(4.4, -3.2, 5.2);
+  flare.scale.set(3.2, 3.2, 1);
+  scene.add(flare);
+  const streak = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: flareTexture,
+      color: 0x9fc4ff,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  streak.position.copy(flare.position);
+  streak.scale.set(7.5, 0.32, 1);
+  scene.add(streak);
+}
+
+// More props. A tortilla stack, jalapeno slices, tomato dice. The bowl has
+// an entourage now.
+{
+  const propRng = mulberry32(107);
+  for (let i = 0; i < 4; i++) {
+    const tortilla = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.85, 0.035, 48),
+      [
+        new THREE.MeshStandardMaterial({ color: 0xd9a855, roughness: 0.9 }),
+        new THREE.MeshStandardMaterial({ map: tortillaTexture, roughness: 0.85 }),
+        new THREE.MeshStandardMaterial({ map: tortillaTexture, roughness: 0.85 }),
+      ],
+    );
+    tortilla.rotation.x = Math.PI / 2;
+    tortilla.rotation.z = propRng() * Math.PI;
+    tortilla.position.set(-2.55 + (propRng() - 0.5) * 0.08, -1.15 + (propRng() - 0.5) * 0.08, -0.7 + i * 0.037);
+    tortilla.castShadow = true;
+    tortilla.receiveShadow = true;
+    scene.add(tortilla);
+  }
+  for (let i = 0; i < 5; i++) {
+    const slice = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.13, 0.045, 14, 36),
+      new THREE.MeshPhysicalMaterial({ color: 0x2f7d1e, roughness: 0.3, clearcoat: 0.6 }),
+    );
+    const centre = new THREE.Mesh(
+      new THREE.CircleGeometry(0.13, 28),
+      new THREE.MeshStandardMaterial({ color: 0xd7e8a8, roughness: 0.6 }),
+    );
+    ring.castShadow = true;
+    slice.add(ring, centre);
+    slice.position.set(1.95 + propRng() * 0.9, 0.75 + propRng() * 0.8, -0.685);
+    slice.rotation.z = propRng() * Math.PI;
+    scene.add(slice);
+  }
+  const dice = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshPhysicalMaterial({ color: 0xc1271b, roughness: 0.28, clearcoat: 0.7 }),
+    22,
+  );
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 22; i++) {
+    const angle = propRng() * Math.PI * 2;
+    const radius = 1.9 + propRng() * 1.3;
+    dummy.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, -0.69);
+    dummy.rotation.set(propRng() * 0.6, propRng() * 0.6, propRng() * Math.PI);
+    const scale = 0.05 + propRng() * 0.045;
+    dummy.scale.set(scale, scale * 0.85, scale * 0.7);
+    dummy.updateMatrix();
+    dice.setMatrixAt(i, dummy.matrix);
+  }
+  dice.castShadow = true;
+  scene.add(dice);
 }
 
 // Bowl as a lathe profile (lathe rotates about Y; rotate mesh so Y becomes Z).
@@ -729,6 +932,27 @@ function animate(): void {
     particleMesh.instanceMatrix.needsUpdate = true;
   }
   gradePass.uniforms.uTime.value = clock.elapsedTime;
+  causticsTexture.offset.set(
+    Math.sin(clock.elapsedTime * 0.11) * 0.08,
+    clock.elapsedTime * 0.016,
+  );
+  caustics.rotation.z = clock.elapsedTime * 0.02;
+  {
+    const attr = dustGeometry.getAttribute("position") as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const phase = dustPhase[i] + clock.elapsedTime * 0.24;
+      arr[i * 3] = dustBase[i * 3] + Math.sin(phase) * 0.16;
+      arr[i * 3 + 1] = dustBase[i * 3 + 1] + Math.cos(phase * 0.8) * 0.16;
+      arr[i * 3 + 2] =
+        dustBase[i * 3 + 2] + Math.sin(phase * 0.55) * 0.22 + Math.sin(clock.elapsedTime * 0.07 + i) * 0.05;
+    }
+    attr.needsUpdate = true;
+  }
+  if (controls.autoRotate) {
+    // Handheld cinematic sway. A tripod is for people without a vision.
+    camera.position.z += Math.sin(clock.elapsedTime * 0.6) * 0.0009;
+  }
   controls.update();
   composer.render();
 }
