@@ -41,6 +41,14 @@ Then open the URL Vite prints (default http://localhost:5173).
   coloured by final fate (retained / splashed / dripped / remained in bowl).
 - Export results as JSON/CSV and the champion mesh as OBJ/STL.
 
+## Deploying to GitHub Pages (later)
+
+The build uses relative asset paths (`base: "./"` in `vite.config.ts`), so
+it works from a Pages project subpath. A manual-trigger workflow lives at
+`.github/workflows/deploy-pages.yml`. To go live: make the repository
+public (or use a plan with private Pages), set Settings → Pages → Source to
+"GitHub Actions", then run the workflow from the Actions tab.
+
 ## Reproduce the headline comparison
 
 Headlessly, with the default master seed (`20261226`):

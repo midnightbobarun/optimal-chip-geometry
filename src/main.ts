@@ -220,12 +220,9 @@ scene.add(fill);
 // Fake Lumen: hemisphere bounce plus a warm point light pretending the
 // table is bouncing sunlight back into the bowl. Shameless, effective.
 scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a6238, 0.5));
-const bounce = new THREE.PointLight(0xffb36b, 6, 7, 2);
+const bounce = new THREE.PointLight(0xffb36b, 3, 7, 2);
 bounce.position.set(0.6, -2.2, 0.4);
 scene.add(bounce);
-const salsaGlow = new THREE.PointLight(0xff5a3c, 1.6, 3.5, 2);
-salsaGlow.position.set(0, 0, 0.55);
-scene.add(salsaGlow);
 
 /** Deterministic procedural canvas texture (seeded, like everything else). */
 function canvasTexture(
@@ -736,10 +733,10 @@ const salsaSurface = new THREE.Mesh(
   new THREE.CircleGeometry(1.3, 64),
   new THREE.MeshPhysicalMaterial({
     map: salsaTexture,
-    roughness: 0.32,
-    clearcoat: 0.35,
-    clearcoatRoughness: 0.3,
-    envMapIntensity: 0.35,
+    roughness: 0.52,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.6,
+    envMapIntensity: 0.12,
   }),
 );
 salsaSurface.position.z = -0.015;
@@ -832,13 +829,30 @@ function setReplay(choice: ReplayChoice): void {
   const scaleRng = mulberry32(hashSeed(settings.seed, "particle-scales"));
   particleScales = new Float32Array(count);
   particleRotations = new Float32Array(count * 3);
+  // Irregular displaced-icosahedron chunks with flat shading and a matte
+  // finish. Spheres with clearcoat read as pearls/caviar; salsa is neither.
+  const chunkGeometry = new THREE.IcosahedronGeometry(1, 2);
+  {
+    const pos = chunkGeometry.getAttribute("position") as THREE.BufferAttribute;
+    const vertex = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      vertex.fromBufferAttribute(pos, i);
+      const lump =
+        1 +
+        0.16 * Math.sin(vertex.x * 5.1 + vertex.y * 3.3) +
+        0.13 * Math.sin(vertex.y * 6.7 + vertex.z * 4.2) +
+        0.1 * Math.sin(vertex.z * 7.9 + vertex.x * 2.6);
+      vertex.multiplyScalar(lump);
+      pos.setXYZ(i, vertex.x, vertex.y, vertex.z);
+    }
+    chunkGeometry.computeVertexNormals();
+  }
   particleMesh = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(1, 20, 14),
-    new THREE.MeshPhysicalMaterial({
-      roughness: 0.42,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.5,
-      envMapIntensity: 0.3,
+    chunkGeometry,
+    new THREE.MeshStandardMaterial({
+      roughness: 0.64,
+      envMapIntensity: 0.12,
+      flatShading: true,
     }),
     count,
   );
@@ -920,7 +934,7 @@ function animate(): void {
           (frameNext.positions[i * 3 + 2] - frame.positions[i * 3 + 2]) * frac,
       );
       const scale = particleScales[i];
-      dummy.scale.set(scale * 1.08, scale * 0.94, scale * 0.8);
+      dummy.scale.set(scale * 1.16, scale * 0.9, scale * 0.68);
       dummy.rotation.set(
         particleRotations[i * 3],
         particleRotations[i * 3 + 1],

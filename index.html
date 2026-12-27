@@ -10,64 +10,9 @@
       <header>
         <p class="journal">Journal of Snack Mechanics &middot; Vol. 1, No. 1 &middot; Preprint</p>
         <h1>Optimal Chip Geometry for Salsa Retention:<br />A Genetic-Algorithm Approach</h1>
-        <p class="authors">Yura &amp; Caf, Institute of Snack Mechanics</p>
-        <section class="abstract">
-          <h2>Abstract</h2>
-          <p>
-            We evolve tortilla-chip geometry against a fixed, standardized scoop maneuver
-            (dip, sweep, lift, transport tilt, and a calibrated walk-to-the-couch shake)
-            using a particle model of salsa. Candidates are constrained to a fixed area
-            budget, bite-size dimensions, and manufacturable cup and rim profiles, so that
-            evolution cannot win by becoming a bowl. The evolved champion is re-scored on
-            holdout seeds (never used during evolution) under both chunky and smooth
-            salsa — the training salsa is a seen condition on unseen seeds, the other
-            salsa is a transfer test — and compared against flat triangular, flat round,
-            and commercial scoop control chips. Rankings are claims about this
-            simulation, not proof about real salsa.
-          </p>
-          <p>
-            <strong>Hypothesis.</strong> Cup depth and outline shape, rather than rim
-            height alone, are the primary drivers of retained salsa mass under a fixed
-            maneuver, and a geometry evolved under anti-cheese constraints will retain
-            measurably more salsa than the commercial scoop control on holdout conditions.
-          </p>
-        </section>
-        <section class="tldr">
-          <h2>TL;DR, in plain language</h2>
-          <p>
-            <strong>What is going on???</strong> We taught a computer to design a tortilla
-            chip by trial and error. It invents a bunch of chip shapes, tests each one in
-            a fake scoop of fake salsa (the salsa is hundreds of little balls), keeps the
-            shapes that hold the most salsa without splashing or dripping, mixes them
-            together, and repeats for many generations — like breeding dogs, but for chips
-            and much faster.
-          </p>
-          <p>
-            There are rules so it can't cheat: every chip gets the same amount of
-            tortilla, it has to stay bite-sized, and it can't turn into a bowl or a spoon
-            or use glue. Then the winning chip is tested again on fresh fake-salsa scoops
-            it has never seen, in both chunky and smooth salsa, against three normal
-            chips: a flat triangle, a flat round chip, and a store-bought scoop chip.
-          </p>
-          <p>
-            <strong>What won?</strong> A wide, squarish chip with a deep cup in the middle
-            and only a small rim. In the simulation it holds about twice as much salsa as
-            the store-bought scoop chip. Training on smooth salsa instead produced a
-            different, triangular winner that also beats the normal chips but loses to
-            the first winner.
-          </p>
-          <p>
-            <strong>Should you believe it?</strong> As a statement about this simulation,
-            yes — it's carefully measured and you can re-run it and get identical numbers.
-            As a statement about real chips and real salsa, not yet. Real salsa is not
-            little balls, real chips snap, and real humans do not scoop identically every
-            time. Think of it as a well-run experiment inside a toy universe, and a
-            hypothesis worth testing in the real one. The full scientific version,
-            including everything that could be wrong with it, is at the bottom of this
-            page.
-          </p>
-        </section>
+        <p class="authors">Muse &amp; James, Institute of Snack Mechanics</p>
       </header>
+
 
       <section class="grid">
         <div class="panel viewer-panel">
@@ -134,6 +79,63 @@
           <canvas id="fitness-chart" width="640" height="260"></canvas>
         </div>
       </section>
+
+        <section class="abstract">
+          <h2>Abstract</h2>
+          <p>
+            We evolve tortilla-chip geometry against a fixed, standardized scoop maneuver
+            (dip, sweep, lift, transport tilt, and a calibrated walk-to-the-couch shake)
+            using a particle model of salsa. Candidates are constrained to a fixed area
+            budget, bite-size dimensions, and manufacturable cup and rim profiles, so that
+            evolution cannot win by becoming a bowl. The evolved champion is re-scored on
+            holdout seeds (never used during evolution) under both chunky and smooth
+            salsa — the training salsa is a seen condition on unseen seeds, the other
+            salsa is a transfer test — and compared against flat triangular, flat round,
+            and commercial scoop control chips. Rankings are claims about this
+            simulation, not proof about real salsa.
+          </p>
+          <p>
+            <strong>Hypothesis.</strong> Cup depth and outline shape, rather than rim
+            height alone, are the primary drivers of retained salsa mass under a fixed
+            maneuver, and a geometry evolved under anti-cheese constraints will retain
+            measurably more salsa than the commercial scoop control on holdout conditions.
+          </p>
+        </section>
+        <section class="tldr">
+          <h2>TL;DR, in plain language</h2>
+          <p>
+            <strong>What is going on???</strong> We taught a computer to design a tortilla
+            chip by trial and error. It invents a bunch of chip shapes, tests each one in
+            a fake scoop of fake salsa (the salsa is hundreds of little balls), keeps the
+            shapes that hold the most salsa without splashing or dripping, mixes them
+            together, and repeats for many generations — like breeding dogs, but for chips
+            and much faster.
+          </p>
+          <p>
+            There are rules so it can't cheat: every chip gets the same amount of
+            tortilla, it has to stay bite-sized, and it can't turn into a bowl or a spoon
+            or use glue. Then the winning chip is tested again on fresh fake-salsa scoops
+            it has never seen, in both chunky and smooth salsa, against three normal
+            chips: a flat triangle, a flat round chip, and a store-bought scoop chip.
+          </p>
+          <p>
+            <strong>What won?</strong> A wide, squarish chip with a deep cup in the middle
+            and only a small rim. In the simulation it holds about twice as much salsa as
+            the store-bought scoop chip. Training on smooth salsa instead produced a
+            different, triangular winner that also beats the normal chips but loses to
+            the first winner.
+          </p>
+          <p>
+            <strong>Should you believe it?</strong> As a statement about this simulation,
+            yes — it's carefully measured and you can re-run it and get identical numbers.
+            As a statement about real chips and real salsa, not yet. Real salsa is not
+            little balls, real chips snap, and real humans do not scoop identically every
+            time. Think of it as a well-run experiment inside a toy universe, and a
+            hypothesis worth testing in the real one. The full scientific version,
+            including everything that could be wrong with it, is at the bottom of this
+            page.
+          </p>
+        </section>
 
       <section class="panel">
         <h2>Table 1. Leaderboard</h2>
