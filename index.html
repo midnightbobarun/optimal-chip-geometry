@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Optimal Chip Geometry for Salsa Retention</title>
+  </head>
+  <body>
+    <main class="paper">
+      <header>
+        <p class="journal">Journal of Snack Mechanics &middot; Vol. 1, No. 1 &middot; Preprint</p>
+        <h1>Optimal Chip Geometry for Salsa Retention:<br />A Genetic-Algorithm Approach</h1>
+        <p class="authors">Yura &amp; Caf, Institute of Snack Mechanics</p>
+        <section class="abstract">
+          <h2>Abstract</h2>
+          <p>
+            We evolve tortilla-chip geometry against a fixed, standardized scoop maneuver
+            (dip, sweep, lift, transport tilt, and a calibrated walk-to-the-couch shake)
+            using a particle model of salsa. Candidates are constrained to a fixed area
+            budget, bite-size dimensions, and manufacturable cup and rim profiles, so that
+            evolution cannot win by becoming a bowl. The evolved champion is re-scored on
+            holdout seeds under chunky and smooth salsa conditions never used during
+            evolution, and compared against flat triangular, flat round, and commercial
+            scoop control chips. Rankings are claims about this simulation, not proof
+            about real salsa.
+          </p>
+          <p>
+            <strong>Hypothesis.</strong> Cup depth and outline shape, rather than rim
+            height alone, are the primary drivers of retained salsa mass under a fixed
+            maneuver, and a geometry evolved under anti-cheese constraints will retain
+            measurably more salsa than the commercial scoop control on holdout conditions.
+          </p>
+        </section>
+      </header>
+
+      <section class="grid">
+        <div class="panel viewer-panel">
+          <h2>Figure 1. Scoop trial replay (slow motion)</h2>
+          <div id="viewer"></div>
+          <div class="legend">
+            <span><i class="dot retained"></i>Retained</span>
+            <span><i class="dot splashed"></i>Splashed</span>
+            <span><i class="dot dripped"></i>Dripped</span>
+            <span><i class="dot inbowl"></i>Remained in bowl</span>
+          </div>
+          <div class="row">
+            <label>Replay chip
+              <select id="replay-select"></select>
+            </label>
+            <button id="replay-toggle" type="button">Pause replay</button>
+            <button id="replay-restart" type="button">Restart replay</button>
+          </div>
+          <p id="replay-metrics" class="metrics-line">Loading control chips&hellip;</p>
+          <p class="note">Drag to orbit, scroll to zoom. Particle colour encodes final fate in this trial.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Evolution controls</h2>
+          <div class="controls">
+            <label>Training salsa
+              <select id="salsa-select">
+                <option value="chunky" selected>Chunky</option>
+                <option value="smooth">Smooth</option>
+              </select>
+            </label>
+            <label>Master seed
+              <input id="seed-input" type="number" value="20261226" />
+            </label>
+            <label>Population size
+              <input id="population-input" type="number" value="24" min="6" max="60" />
+            </label>
+            <label>Generations
+              <input id="generations-input" type="number" value="18" min="1" max="60" />
+            </label>
+            <label>Trials per candidate
+              <input id="trials-input" type="number" value="3" min="1" max="12" />
+            </label>
+            <label>Cohesion / viscosity scale <span id="cohesion-value">1.00</span>
+              <input id="cohesion-input" type="range" min="0.2" max="2.5" step="0.05" value="1" />
+            </label>
+            <label>Shake intensity (1 = walk to couch) <span id="shake-value">1.00</span>
+              <input id="shake-input" type="range" min="0" max="2.5" step="0.05" value="1" />
+            </label>
+          </div>
+          <div class="row">
+            <button id="run-evolution" type="button">Run evolution</button>
+            <button id="pause-evolution" type="button" disabled>Pause</button>
+            <button id="cancel-evolution" type="button" disabled>Cancel</button>
+          </div>
+          <p id="status" class="status" role="status">Control chips evaluated. Evolution has not run yet.</p>
+          <h3>Figure 2. Fitness over generations</h3>
+          <canvas id="fitness-chart" width="640" height="260"></canvas>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Table 1. Leaderboard</h2>
+        <p class="note">
+          Mean metrics over seeded training trials. Composite fitness is reported alongside
+          its components; it never replaces them. Click a row to replay that chip.
+        </p>
+        <div class="table-wrap">
+          <table id="leaderboard">
+            <thead>
+              <tr>
+                <th>Rank</th><th>Candidate</th><th>Gen</th><th>Fitness</th>
+                <th>Retained</th><th>Splashed</th><th>Dripped</th><th>Breakage risk</th>
+                <th>Cup</th><th>Rim</th><th>Friction</th><th>Aspect</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="row">
+          <button id="run-holdout" type="button">Run holdout final evaluation (120 trials &times; 2 salsas)</button>
+        </div>
+        <p class="note">
+          Final evaluation uses holdout seeds and both salsa conditions. No claim about the
+          champion is displayed until this has run.
+        </p>
+      </section>
+
+      <section class="panel" id="results-panel" hidden>
+        <h2>Table 2. Holdout final evaluation: champion vs. controls</h2>
+        <div class="table-wrap">
+          <table id="holdout-table">
+            <thead>
+              <tr>
+                <th>Candidate</th><th>Salsa</th><th>Trials</th>
+                <th>Retained (mean &plusmn; 95% CI)</th><th>Splashed</th><th>Dripped</th>
+                <th>Fitness (mean &plusmn; 95% CI)</th><th>Breakage risk</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="effect-size" class="metrics-line"></p>
+      </section>
+
+      <section class="grid">
+        <div class="panel">
+          <h2>Anti-cheese rules (enforced in code)</h2>
+          <ul id="anti-cheese"></ul>
+          <p class="note">
+            Invalid candidates are rejected by <code>validateChip</code> and receive no
+            score. The test suite includes a bowl-shaped candidate proving rejection.
+          </p>
+        </div>
+        <div class="panel">
+          <h2>Export</h2>
+          <div class="row wrap">
+            <button id="export-json" type="button">Results JSON</button>
+            <button id="export-csv" type="button">Leaderboard CSV</button>
+            <button id="export-holdout-csv" type="button">Holdout CSV</button>
+            <button id="export-obj" type="button">Champion mesh OBJ</button>
+            <button id="export-stl" type="button">Champion mesh STL</button>
+          </div>
+          <p class="note">
+            The champion mesh is a closed solid (top surface, underside, edge skirt) in
+            nominal chip radii, suitable in principle for 3D printing or molding at a
+            scale of your choosing. We accept no liability for printed-chip structural
+            performance.
+          </p>
+          <h3>Champion parameters</h3>
+          <pre id="champion-params">No champion yet. The commercial scoop control is shown by default.</pre>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Methods and limitations</h2>
+        <p>
+          <strong>Chip model.</strong> The outline is a radial-harmonic curve
+          (2nd/3rd/4th harmonics) with an area-preserving aspect ratio, renormalised so
+          every candidate has identical plan-view area. The surface is a heightfield: a
+          parabolic cup with an offset centre, plus a smoothstep rim. Genes are the three
+          harmonics, cup depth, rim height and width, thickness, surface friction, aspect
+          ratio, and cup offset.
+        </p>
+        <p>
+          <strong>Salsa model.</strong> Salsa is a few hundred particles. Chunky and
+          smooth conditions differ in particle size, neighbour cohesion, and viscosity.
+          Particles resting in the bowl are viscous and do not flow until the chip
+          interacts with them; particles above the cup floor during the dip are captured,
+          load thicker than the cup-and-rim well can hold spills back, and particles the
+          chip body displaces flow aside and may splash out. Captured particles slide on
+          the heightfield under gravity, static and kinetic friction, viscosity damping,
+          neighbour cohesion/repulsion, and the standardized shake. Breakage is a
+          bending-stress proxy from captured load, thickness, curvature stiffening, and
+          rim sharpness, mapped through a logistic risk function.
+        </p>
+        <p>
+          <strong>Genetic algorithm.</strong> Population with tournament selection,
+          blend crossover, Gaussian mutation, and elitism. The initial population contains
+          the three control chips, their mutants, and random candidates. Fitness is a mean
+          over multiple seeded trials: retained particles, minus splash, drip, breakage
+          risk, and mass/roughness penalties. All randomness uses a seeded RNG; the same
+          seed and parameters reproduce identical metrics headlessly and in this replay.
+        </p>
+        <p>
+          <strong>Limitations.</strong> This is a toy particle model. It has no real
+          fluid dynamics, no chip fracture mechanics, no salsa rheology beyond cohesion
+          and damping knobs, and a single fixed maneuver performed by a hypothetical
+          operator of perfect consistency. Rankings are claims about the simulation, not
+          proof about real salsa. The interesting output is which shape features (cup,
+          rim, outline, friction) drive retention under the model, and whether the
+          champion survives holdout conditions it was not evolved on. Real-world
+          validation would require chips, salsa, a couch, and a cleaning budget.
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          Reproduce the headline comparison headlessly with <code>npm install</code> then
+          <code>npm run evaluate</code>. Same seed, same result.
+        </p>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
