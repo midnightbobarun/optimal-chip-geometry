@@ -756,6 +756,23 @@ const FATE_COLORS: Record<ParticleFate, THREE.Color> = {
 };
 
 let particleMesh: THREE.InstancedMesh | null = null;
+let realisticColors = false;
+let fateColorSet: THREE.Color[] = [];
+let realisticColorSet: THREE.Color[] = [];
+
+function applyParticleColors(): void {
+  if (!particleMesh) return;
+  const colors = realisticColors ? realisticColorSet : fateColorSet;
+  colors.forEach((color, i) => particleMesh?.setColorAt(i, color));
+  if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
+  const legend = document.getElementById("fate-legend");
+  if (legend) {
+    legend.style.opacity = realisticColors ? "0.45" : "1";
+    legend.title = realisticColors
+      ? "Realistic colours: fate legend does not apply"
+      : "Particle colour encodes final fate";
+  }
+}
 let particleScales: Float32Array = new Float32Array(0);
 let particleRotations: Float32Array = new Float32Array(0);
 let trial: TrialResult | null = null;
@@ -858,6 +875,8 @@ function setReplay(choice: ReplayChoice): void {
   );
   particleMesh.castShadow = true;
   particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  fateColorSet = [];
+  realisticColorSet = [];
   trial.fates.forEach((fate, i) => {
     particleScales[i] = radius * (0.82 + scaleRng() * 0.45);
     particleRotations[i * 3] = scaleRng() * Math.PI * 2;
@@ -865,9 +884,22 @@ function setReplay(choice: ReplayChoice): void {
     particleRotations[i * 3 + 2] = scaleRng() * Math.PI * 2;
     const varied = FATE_COLORS[fate].clone();
     varied.offsetHSL((scaleRng() - 0.5) * 0.02, (scaleRng() - 0.5) * 0.08, (scaleRng() - 0.5) * 0.09);
-    particleMesh?.setColorAt(i, varied);
+    fateColorSet.push(varied);
+    // Realistic salsa palette: tomato reds, some dark roasted pieces, and
+    // the occasional cilantro or onion fleck. No blue. Blue was destiny.
+    const roll = scaleRng();
+    const realistic =
+      roll > 0.93
+        ? new THREE.Color(0xe9e2c8)
+        : roll > 0.86
+          ? new THREE.Color(0x2e7d32)
+          : roll > 0.72
+            ? new THREE.Color(0x7a1f16)
+            : new THREE.Color(0xb3231b);
+    realistic.offsetHSL((scaleRng() - 0.5) * 0.025, (scaleRng() - 0.5) * 0.1, (scaleRng() - 0.5) * 0.1);
+    realisticColorSet.push(realistic);
   });
-  if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
+  applyParticleColors();
   scene.add(particleMesh);
 
   const m = trial.metrics;
@@ -1217,6 +1249,10 @@ $<HTMLSelectElement>("replay-select").addEventListener("change", (event) => {
 $("replay-toggle").addEventListener("click", () => {
   replayPlaying = !replayPlaying;
   $("replay-toggle").textContent = replayPlaying ? "Pause replay" : "Play replay";
+});
+$<HTMLSelectElement>("color-mode-select").addEventListener("change", (event) => {
+  realisticColors = (event.target as HTMLSelectElement).value === "realistic";
+  applyParticleColors();
 });
 $("replay-restart").addEventListener("click", () => {
   frameFloat = 0;

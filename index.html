@@ -24,7 +24,7 @@
               <span class="badge-foot">*three.js &middot; *none of those &middot; *several prompts</span>
             </div>
           </div>
-          <div class="legend">
+          <div class="legend" id="fate-legend">
             <span><i class="dot retained"></i>Retained</span>
             <span><i class="dot splashed"></i>Splashed</span>
             <span><i class="dot dripped"></i>Dripped</span>
@@ -33,6 +33,12 @@
           <div class="row">
             <label>Replay chip
               <select id="replay-select"></select>
+            </label>
+            <label>Particle colours
+              <select id="color-mode-select">
+                <option value="fate" selected>Fate (scientific)</option>
+                <option value="realistic">Realistic salsa</option>
+              </select>
             </label>
             <button id="replay-toggle" type="button">Pause replay</button>
             <button id="replay-restart" type="button">Restart replay</button>
