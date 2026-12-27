@@ -84,6 +84,7 @@ let champion: Candidate | null = null;
 let leaderboard: Candidate[] = [];
 let history: GenerationRecord[] = [];
 let holdout: HoldoutResult | null = null;
+let lastEvolutionSettings: Settings | null = null;
 const control: RunControl = { cancelled: false, paused: false };
 
 interface ReplayChoice {
@@ -110,7 +111,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.95;
 viewer.appendChild(renderer.domElement);
 
 // Image-based lighting so the glazed bowl and glossy salsa have something
@@ -126,11 +127,11 @@ controls.maxPolarAngle = Math.PI * 0.55;
 // Post: a whisper of bloom on the highlights. Unnecessarily good, as ordered.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.22, 0.65, 0.88);
+const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.12, 0.6, 0.9);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-const sun = new THREE.DirectionalLight(0xfff1da, 2.6);
+const sun = new THREE.DirectionalLight(0xfff1da, 2.1);
 sun.position.set(3.5, -2.5, 6.5);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -169,9 +170,9 @@ function canvasTexture(
 
 const tortillaTexture = canvasTexture(512, (ctx, rng) => {
   const base = ctx.createRadialGradient(256, 256, 40, 256, 256, 300);
-  base.addColorStop(0, "#eec987");
-  base.addColorStop(0.75, "#e2b96e");
-  base.addColorStop(1, "#c98f45");
+  base.addColorStop(0, "#e8bd76");
+  base.addColorStop(0.75, "#d9a855");
+  base.addColorStop(1, "#b97c36");
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, 512, 512);
   // Toasted spots.
@@ -203,7 +204,7 @@ const tortillaTexture = canvasTexture(512, (ctx, rng) => {
 });
 
 const salsaTexture = canvasTexture(512, (ctx, rng) => {
-  ctx.fillStyle = "#9c1420";
+  ctx.fillStyle = "#7f0f18";
   ctx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 700; i++) {
     const x = rng() * 512;
@@ -227,12 +228,12 @@ const salsaTexture = canvasTexture(512, (ctx, rng) => {
 }, 13);
 
 const tableTexture = canvasTexture(512, (ctx, rng) => {
-  ctx.fillStyle = "#a97c50";
+  ctx.fillStyle = "#8a6238";
   ctx.fillRect(0, 0, 512, 512);
   const plankH = 512 / 5;
   for (let plank = 0; plank < 5; plank++) {
     const shade = 0.9 + rng() * 0.22;
-    ctx.fillStyle = `rgb(${Math.round(172 * shade)}, ${Math.round(126 * shade)}, ${Math.round(82 * shade)})`;
+    ctx.fillStyle = `rgb(${Math.round(148 * shade)}, ${Math.round(104 * shade)}, ${Math.round(64 * shade)})`;
     ctx.fillRect(0, plank * plankH, 512, plankH);
     // Grain.
     for (let i = 0; i < 46; i++) {
@@ -279,7 +280,7 @@ const bowl = new THREE.Mesh(
     roughness: 0.18,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
-    envMapIntensity: 1.1,
+    envMapIntensity: 0.65,
     side: THREE.DoubleSide,
   }),
 );
@@ -307,12 +308,10 @@ const salsaSurface = new THREE.Mesh(
   new THREE.CircleGeometry(1.3, 64),
   new THREE.MeshPhysicalMaterial({
     map: salsaTexture,
-    roughness: 0.14,
-    clearcoat: 1,
-    clearcoatRoughness: 0.08,
-    envMapIntensity: 0.9,
-    transparent: true,
-    opacity: 0.92,
+    roughness: 0.32,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.35,
   }),
 );
 salsaSurface.position.z = -0.015;
@@ -325,10 +324,10 @@ scene.add(chipGroup);
 let chipMesh: THREE.Mesh | null = null;
 
 const FATE_COLORS: Record<ParticleFate, THREE.Color> = {
-  retained: new THREE.Color(0xe01e2b),
-  splashed: new THREE.Color(0xf59e0b),
+  retained: new THREE.Color(0xc1121f),
+  splashed: new THREE.Color(0xe07b1f),
   dripped: new THREE.Color(0x2563eb),
-  inBowl: new THREE.Color(0x8a4b2f),
+  inBowl: new THREE.Color(0x7a2e1d),
 };
 
 let particleMesh: THREE.InstancedMesh | null = null;
@@ -396,10 +395,10 @@ function setReplay(choice: ReplayChoice): void {
   particleMesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 20, 14),
     new THREE.MeshPhysicalMaterial({
-      roughness: 0.22,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.25,
-      envMapIntensity: 0.8,
+      roughness: 0.42,
+      clearcoat: 0.18,
+      clearcoatRoughness: 0.5,
+      envMapIntensity: 0.3,
     }),
     count,
   );
@@ -476,7 +475,7 @@ function animate(): void {
           (frameNext.positions[i * 3 + 2] - frame.positions[i * 3 + 2]) * frac,
       );
       const scale = particleScales[i];
-      dummy.scale.set(scale, scale, scale * 0.92);
+      dummy.scale.set(scale, scale, scale * 0.8);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       particleMesh.setMatrixAt(i, dummy.matrix);
@@ -627,6 +626,7 @@ async function evaluateBaselines(): Promise<void> {
 
 async function runEvolutionAction(): Promise<void> {
   const settings = readSettings();
+  lastEvolutionSettings = settings;
   control.cancelled = false;
   control.paused = false;
   history = [];
@@ -688,7 +688,11 @@ async function runEvolutionAction(): Promise<void> {
 }
 
 async function runHoldoutAction(): Promise<void> {
-  const settings = readSettings();
+  // Scientific hygiene: the holdout evaluation must use the same seed,
+  // cohesion, and shake the champion was evolved under, not whatever the
+  // sliders happen to say now. (Training salsa is the one deliberate
+  // exception: holdout always tests both salsas.)
+  const settings = champion && lastEvolutionSettings ? lastEvolutionSettings : readSettings();
   const contender = champion
     ? { name: champion.name, params: champion.params }
     : { name: "Commercial scoop (no evolution run)", params: BASELINES[2].params };
@@ -770,6 +774,7 @@ $("export-json").addEventListener("click", () => {
       {
         title: "Optimal Chip Geometry for Salsa Retention",
         settings,
+        evolutionSettings: lastEvolutionSettings,
         champion,
         history: history.map((h) => ({
           generation: h.generation,

@@ -19,16 +19,52 @@
             using a particle model of salsa. Candidates are constrained to a fixed area
             budget, bite-size dimensions, and manufacturable cup and rim profiles, so that
             evolution cannot win by becoming a bowl. The evolved champion is re-scored on
-            holdout seeds under chunky and smooth salsa conditions never used during
-            evolution, and compared against flat triangular, flat round, and commercial
-            scoop control chips. Rankings are claims about this simulation, not proof
-            about real salsa.
+            holdout seeds (never used during evolution) under both chunky and smooth
+            salsa — the training salsa is a seen condition on unseen seeds, the other
+            salsa is a transfer test — and compared against flat triangular, flat round,
+            and commercial scoop control chips. Rankings are claims about this
+            simulation, not proof about real salsa.
           </p>
           <p>
             <strong>Hypothesis.</strong> Cup depth and outline shape, rather than rim
             height alone, are the primary drivers of retained salsa mass under a fixed
             maneuver, and a geometry evolved under anti-cheese constraints will retain
             measurably more salsa than the commercial scoop control on holdout conditions.
+          </p>
+        </section>
+        <section class="tldr">
+          <h2>TL;DR, in plain language</h2>
+          <p>
+            <strong>What is going on???</strong> We taught a computer to design a tortilla
+            chip by trial and error. It invents a bunch of chip shapes, tests each one in
+            a fake scoop of fake salsa (the salsa is hundreds of little balls), keeps the
+            shapes that hold the most salsa without splashing or dripping, mixes them
+            together, and repeats for many generations — like breeding dogs, but for chips
+            and much faster.
+          </p>
+          <p>
+            There are rules so it can't cheat: every chip gets the same amount of
+            tortilla, it has to stay bite-sized, and it can't turn into a bowl or a spoon
+            or use glue. Then the winning chip is tested again on fresh fake-salsa scoops
+            it has never seen, in both chunky and smooth salsa, against three normal
+            chips: a flat triangle, a flat round chip, and a store-bought scoop chip.
+          </p>
+          <p>
+            <strong>What won?</strong> A wide, squarish chip with a deep cup in the middle
+            and only a small rim. In the simulation it holds about twice as much salsa as
+            the store-bought scoop chip. Training on smooth salsa instead produced a
+            different, triangular winner that also beats the normal chips but loses to
+            the first winner.
+          </p>
+          <p>
+            <strong>Should you believe it?</strong> As a statement about this simulation,
+            yes — it's carefully measured and you can re-run it and get identical numbers.
+            As a statement about real chips and real salsa, not yet. Real salsa is not
+            little balls, real chips snap, and real humans do not scoop identically every
+            time. Think of it as a well-run experiment inside a toy universe, and a
+            hypothesis worth testing in the real one. The full scientific version,
+            including everything that could be wrong with it, is at the bottom of this
+            page.
           </p>
         </section>
       </header>
@@ -167,44 +203,173 @@
       </section>
 
       <section class="panel">
-        <h2>Methods and limitations</h2>
+        <h2>The scientific explanation, in full</h2>
         <p>
-          <strong>Chip model.</strong> The outline is a radial-harmonic curve
-          (2nd/3rd/4th harmonics) with an area-preserving aspect ratio, renormalised so
-          every candidate has identical plan-view area. The surface is a heightfield: a
-          parabolic cup with an offset centre, plus a smoothstep rim. Genes are the three
-          harmonics, cup depth, rim height and width, thickness, surface friction, aspect
-          ratio, and cup offset.
+          This section is the deep version: exact model, exact scoring, exact evaluation
+          protocol, and an audit of what could be wrong with all of it. The plain-language
+          version is the TL;DR at the top of the page. Both describe the same experiment.
+        </p>
+
+        <h3>1. Chip parameterization</h3>
+        <p>
+          A chip is defined by ten genes. The outline is a radial-harmonic curve
+          <code>r(&theta;) = R &middot; f(&theta;)</code> with
+          <code>f(&theta;) = 1 + h<sub>2</sub>cos(2&theta;) + h<sub>3</sub>cos(3&theta;) +
+          h<sub>4</sub>cos(4&theta;)</code>, stretched by an area-preserving aspect ratio
+          (width scaled by &radic;aspect, depth by 1/&radic;aspect). <code>R</code> is
+          renormalised for every candidate so plan-view area equals &pi; nominal radii
+          squared to numerical precision: no candidate wins by being a bigger chip. The
+          surface is a heightfield over normalised radius &rho; &isin; [0, 1]:
+          <code>h(&rho;) = &minus;cupDepth &middot; max(0, 1 &minus; &rho;<sub>cup</sub><sup>2</sup>)
+          + rimHeight &middot; smoothstep((&rho; &minus; (1 &minus; rimWidth)) / rimWidth)</code>,
+          where &rho;<sub>cup</sub> is radius measured from a cup centre that may be
+          offset along the scoop axis. Gene ranges: harmonics h<sub>2</sub>, h<sub>3</sub>
+          &isin; [&minus;0.35, 0.35], h<sub>4</sub> &isin; [&minus;0.25, 0.25]; cup depth
+          &isin; [0, 0.38]; rim height &isin; [0, 0.30]; rim width &isin; [0.08, 0.40];
+          thickness &isin; [0.025, 0.09]; friction &isin; [0.2, 1.0]; aspect &isin;
+          [0.72, 1.40]; cup offset &isin; [&minus;0.4, 0.4]. Units are toy units
+          (nominal chip radius 1, roughly 3&nbsp;cm if a scale helps). The three control
+          chips — flat triangle (strong 3rd harmonic), flat round, commercial scoop
+          (cup 0.30, rim 0.22) — are points in this same parameter space, not special
+          cases in the code.
+        </p>
+
+        <h3>2. Anti-cheese constraints as a feasible set</h3>
+        <p>
+          Candidates outside the feasible set are rejected, not scored (fitness
+          &minus;999, excluded from population means): gene bounds above; largest outline
+          diameter &le; 2.85 (bite-size); rim slope rimHeight/rimWidth &le; 2.0 (a
+          near-vertical wall is a ladle); outline factor within [0.45, 1.50] with bounded
+          outline slope (no pinching, spiking, or self-intersection); area within
+          tolerance of the fixed budget. Thickness above 0.055 and friction above 0.6 are
+          not banned but taxed in fitness (mass and roughness penalties), so they must
+          earn their keep. The test suite includes a bowl-with-glue candidate (cup 0.9,
+          rim 0.8, friction 5, foil thickness) proving rejection.
+        </p>
+
+        <h3>3. Salsa and the fixed maneuver</h3>
+        <p>
+          Salsa is a particle system, not a fluid solver. Chunky: 230 particles, radius
+          0.08, cohesion 0.55, viscosity 0.75. Smooth: 300 particles, radius 0.055,
+          cohesion 1.25, viscosity 1.7. Particles start distributed through a bowl
+          (radius 1.55, salsa surface at z = 0) from a seeded RNG. Resting salsa is
+          viscous: particles do not flow until the chip interacts with them. The maneuver
+          is identical for every chip — approach (t = 0), dip to centre z = &minus;0.18 at
+          tilt 0.38 rad (t = 1.1&nbsp;s), sweep while flattening to tilt 0.12
+          (t = 1.7&nbsp;s), lift to z = 1.15 at transport tilt 0.26 rad (t = 2.6&nbsp;s),
+          standardized shake (t = 3.0–4.2&nbsp;s, 2.2&nbsp;Hz tilt/roll/position
+          oscillation plus a pseudo-force on the load; intensity 1 is the
+          walk-to-the-couch calibration), then hold to t = 5.0&nbsp;s. Integration is
+          fixed-step at 60&nbsp;Hz.
         </p>
         <p>
-          <strong>Salsa model.</strong> Salsa is a few hundred particles. Chunky and
-          smooth conditions differ in particle size, neighbour cohesion, and viscosity.
-          Particles resting in the bowl are viscous and do not flow until the chip
-          interacts with them; particles above the cup floor during the dip are captured,
-          load thicker than the cup-and-rim well can hold spills back, and particles the
-          chip body displaces flow aside and may splash out. Captured particles slide on
-          the heightfield under gravity, static and kinetic friction, viscosity damping,
-          neighbour cohesion/repulsion, and the standardized shake. Breakage is a
-          bending-stress proxy from captured load, thickness, curvature stiffening, and
-          rim sharpness, mapped through a logistic risk function.
+          Interaction rules during the dip: a particle above the cup floor, below the
+          salsa surface, and within the outline is <em>captured</em> onto the chip with a
+          layer height equal to its height above the floor; load thicker than the
+          cup-and-rim well (rim top above cup floor, plus a 0.16 meniscus allowance)
+          <em>spills</em> back into the bowl; particles the chip body displaces are pushed
+          aside (fastest near the chip edge, more so for deep, high-rimmed, rough chips)
+          and may <em>splash</em> out past the bowl rim. Captured particles slide on the
+          heightfield under acceleration
+          <code>a = &minus;G&nabla;H &middot; (1 + 2&middot;layer) + cohesion + shake</code>,
+          where H is world height (tilt plus surface slope), G = 2.2 toy units, and thick
+          layers slide more readily than the layer touching the chip. Neighbour cohesion
+          attracts particles within 0.26 units (scaled by salsa cohesion and layer
+          similarity); same-layer neighbours repel at close range. Static friction holds
+          a load whose driving acceleration is below
+          <code>friction &middot; (0.55 + 0.5&middot;viscosity) &middot; 1.9 / (1 + 3&middot;layer)</code>;
+          kinetic (Coulomb) friction and viscosity damping oppose sliding. A particle
+          crossing the outline after the dip is <em>dripped</em>; particles aboard at
+          t = 5&nbsp;s are <em>retained</em>.
+        </p>
+
+        <h3>4. Scoring</h3>
+        <p>
+          Per trial we record captured, retained, splashed, and dripped counts, a
+          breakage proxy, and a composite fitness. Breakage stress is
+          <code>2.6 &middot; capturedFrac &middot; (0.045/thickness)<sup>2</sup> &middot;
+          (1 + 0.35&middot;shake) / (1 + 2.2&middot;cupDepth + 1.4&middot;rimHeight)
+          &middot; (1 + 0.55&middot;max(0, rimHeight/rimWidth &minus; 0.8))</code> —
+          load and thinness increase stress, curvature stiffens, sharp rims concentrate
+          it — mapped to risk by a logistic function. Composite fitness is
+          <code>240&middot;retainedFrac &minus; 90&middot;splashFrac &minus;
+          70&middot;dripFrac &minus; 12&middot;breakageRisk &minus; massPenalty &minus;
+          roughnessPenalty</code>, roughly &ldquo;retained particles minus penalties&rdquo;.
+          The weights are judgment calls, stated here so they can be argued with; the UI
+          always reports the components alongside the composite. Retained fraction is a
+          fraction of bowl particles, so within one salsa it is a clean comparison, while
+          across salsas it is descriptive only (particle size and count differ; it is not
+          grams).
+        </p>
+
+        <h3>5. Genetic algorithm and evaluation protocol</h3>
+        <p>
+          Tournament selection (size 3), blend crossover (probability 0.75, blend factor
+          in [&minus;0.15, 1.15]), per-gene Gaussian mutation (probability 0.3, &sigma; =
+          11% of gene range), elitism (top 2 copied unchanged). The initial population
+          contains the three controls, their mutants, and random candidates, so evolution
+          must beat both the commercial design and chance. Fitness is a mean over seeded
+          trials (default 3 per candidate), reducing selection on one lucky bowl. All
+          randomness uses a seeded mulberry32 RNG with domain-separated seed hashing:
+          training, holdout, replay, and baseline-check seeds are distinct streams, so
+          holdout trials are genuinely unseen and the same master seed reproduces every
+          number exactly, headlessly and in the replay. The final evaluation re-scores
+          champion and controls on 120 holdout trials per salsa, reporting mean &plusmn;
+          95% confidence interval (normal approximation) and Cohen's d against the best
+          baseline. Holdout cohesion/shake are locked to the settings the champion was
+          evolved under, not the current slider positions. This holdout step is what
+          protects the headline claim from champion-selection bias: the champion was
+          picked for looking good on training trials, so it is judged on trials that
+          played no part in picking it.
+        </p>
+
+        <h3>6. Audit: threats to validity</h3>
+        <p>
+          <strong>Construct validity.</strong> &ldquo;Retained fraction of bowl
+          particles&rdquo; depends on bowl size and particle count; it ranks chips within
+          a condition but is not a mass of salsa. Fitness weights (splash vs. drip vs.
+          breakage) are arbitrary exchange rates. The breakage proxy is uncalibrated
+          against any real chip. Friction is a single scalar standing in for surface
+          texture, oil, and seasoning.
         </p>
         <p>
-          <strong>Genetic algorithm.</strong> Population with tournament selection,
-          blend crossover, Gaussian mutation, and elitism. The initial population contains
-          the three control chips, their mutants, and random candidates. Fitness is a mean
-          over multiple seeded trials: retained particles, minus splash, drip, breakage
-          risk, and mass/roughness penalties. All randomness uses a seeded RNG; the same
-          seed and parameters reproduce identical metrics headlessly and in this replay.
+          <strong>Internal validity.</strong> Capture-on-contact during the dip rewards
+          outlines whose footprint sweeps more of the bowl; the capacity-spill rule
+          limits, but does not eliminate, this cumulative-capture advantage — wide
+          outlines benefit partly for this reason, and a stricter volume-at-lift model
+          would shrink (probably not erase) their edge. The heightfield cannot represent
+          overhangs, and salsa inside the rim wall is handled by a cup-floor convention.
+          Splash is a displacement impulse, not fluid dynamics. One fixed maneuver means
+          &ldquo;optimal&rdquo; means optimal <em>for that scoop</em>; a different dip
+          angle could crown a different chip. The champion's cup depth sits at the
+          constraint boundary, so the true model-optimum may live in bowl territory the
+          rules forbid — which is the rules working as intended, but worth stating.
         </p>
         <p>
-          <strong>Limitations.</strong> This is a toy particle model. It has no real
-          fluid dynamics, no chip fracture mechanics, no salsa rheology beyond cohesion
-          and damping knobs, and a single fixed maneuver performed by a hypothetical
-          operator of perfect consistency. Rankings are claims about the simulation, not
-          proof about real salsa. The interesting output is which shape features (cup,
-          rim, outline, friction) drive retention under the model, and whether the
-          champion survives holdout conditions it was not evolved on. Real-world
-          validation would require chips, salsa, a couch, and a cleaning budget.
+          <strong>Statistical validity.</strong> Trial-to-trial variance in the toy model
+          is small, so Cohen's d values around 5–6 are inflated relative to any real
+          experiment; read them as &ldquo;separation is large compared with simulation
+          noise&rdquo;, not as real-world effect sizes. Confidence intervals assume
+          independent trials and approximate normality of the mean (reasonable at
+          n = 120). Exploring many seeds/settings and reporting the best would reintroduce
+          selection bias; the headline numbers use the pre-committed default seed, and the
+          smooth-training cross-check is reported even though its champion is worse.
+        </p>
+        <p>
+          <strong>External validity.</strong> Real salsa is a non-Newtonian suspension
+          with yield stress; real chips are brittle, hygroscopic, and variable; real
+          operators adapt their scoop to the chip. None of that is in the model. The
+          defensible claim is narrow: <em>under this particle model and this maneuver,
+          cup depth and a wide outline drive retention, rim height is marginal once the
+          cup is deep, and the evolved geometry generalizes across holdout seeds and to
+          the other salsa condition.</em>
+        </p>
+        <p>
+          <strong>What real validation would take.</strong> Manufacture champion and
+          control chips matched for area and mass, run a motorized dip rig (or randomized,
+          blinded human scoops) across several salsas, weigh retained salsa per scoop,
+          pre-register the comparison and the primary metric, and report breakage as an
+          observed rate. Until then, this is a hypothesis with unusually good bookkeeping.
         </p>
       </section>
 

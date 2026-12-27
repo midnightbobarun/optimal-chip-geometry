@@ -8,6 +8,22 @@ the evolved champion against real chip shapes on holdout conditions.
 The comedy is in the rigor. The presentation is deadpan. The salsa is
 particles.
 
+## TL;DR, in plain language
+
+We taught a computer to design a tortilla chip by trial and error: invent
+chip shapes, test each in a fake scoop of fake salsa (hundreds of little
+balls), keep the shapes that hold the most without splashing or dripping,
+mix them, repeat for many generations. Rules prevent cheating — same amount
+of tortilla for everyone, bite-sized, no turning into a bowl or spoon, no
+glue. The winner is then re-tested on fresh scoops it has never seen, in
+chunky and smooth salsa, against a flat triangle, a flat round chip, and a
+store-bought scoop chip. A wide, squarish chip with a deep cup and small
+rim won, holding about twice as much as the scoop chip *in the simulation*.
+That last phrase matters: real salsa is not little balls and real chips
+snap, so this is a well-measured result inside a toy universe and a
+hypothesis for the real one. The web page carries both this plain version
+and the full scientific explanation with an audit of threats to validity.
+
 ## Run it
 
 ```bash
@@ -160,6 +176,19 @@ truth. Evolution and holdout evaluation in the UI are chunked asynchronously
 so the page stays responsive, with pause/cancel.
 
 ## Limitations
+
+Audit summary (full version on the web page): retained fraction is a
+fraction of bowl particles, not grams, and depends on bowl size and
+particle count; fitness weights are stated judgment calls; the breakage
+proxy is uncalibrated; capture-on-contact during the dip partly rewards
+wide outlines whose footprint sweeps more of the bowl (capacity spill
+limits but does not eliminate this); "optimal" means optimal for one fixed
+maneuver; the champion's cup depth sits at the constraint boundary; and
+Cohen's d is inflated by the toy model's low trial variance. The defensible
+claim is narrow: under this particle model and maneuver, cup depth and a
+wide outline drive retention, rim height is marginal once the cup is deep,
+and the evolved geometry generalizes across holdout seeds and to the other
+salsa condition.
 
 This is a toy particle model. There is no real fluid dynamics, no chip
 fracture mechanics, no salsa rheology beyond cohesion and damping knobs, and
