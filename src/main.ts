@@ -5,6 +5,8 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import "./style.css";
 import {
   ANTI_CHEESE_RULES,
@@ -123,12 +125,56 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0.25);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.55;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.45;
+renderer.domElement.addEventListener(
+  "pointerdown",
+  () => {
+    controls.autoRotate = false;
+  },
+  { once: true },
+);
 
 // Post: a whisper of bloom on the highlights. Unnecessarily good, as ordered.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.12, 0.6, 0.9);
+const bloom = new UnrealBloomPass(new THREE.Vector2(640, 430), 0.14, 0.6, 0.9);
 composer.addPass(bloom);
+composer.addPass(new SMAAPass());
+const gradePass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main() {
+      vec2 centred = vUv - 0.5;
+      float dist = length(centred);
+      // Chromatic aberration, because lenses. Apparently.
+      vec2 offset = centred * dist * 0.012;
+      vec3 colour;
+      colour.r = texture2D(tDiffuse, vUv + offset).r;
+      colour.g = texture2D(tDiffuse, vUv).g;
+      colour.b = texture2D(tDiffuse, vUv - offset).b;
+      // Vibrance: salsa should look like it means it.
+      float luma = dot(colour, vec3(0.299, 0.587, 0.114));
+      colour = mix(vec3(luma), colour, 1.14);
+      // Warm the highlights, cool the shadows. Cinema.
+      colour += vec3(0.035, 0.012, -0.02) * smoothstep(0.45, 1.0, luma);
+      colour += vec3(-0.012, 0.0, 0.025) * smoothstep(0.45, 0.0, luma);
+      // Film grain, subtle enough to deny in interviews.
+      colour += (hash(vUv * vec2(1920.0, 1080.0) + uTime) - 0.5) * 0.028;
+      gl_FragColor = vec4(colour, 1.0);
+    }`,
+});
+composer.addPass(gradePass);
 composer.addPass(new OutputPass());
 
 const sun = new THREE.DirectionalLight(0xfff1da, 2.1);
@@ -253,6 +299,66 @@ tableTexture.wrapS = THREE.RepeatWrapping;
 tableTexture.wrapT = THREE.RepeatWrapping;
 tableTexture.repeat.set(3, 3);
 
+const placematTexture = canvasTexture(512, (ctx, rng) => {
+  ctx.fillStyle = "#c8a165";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let ring = 26; ring > 0; ring--) {
+    ctx.fillStyle = ring % 3 === 0 ? "#a34d2d" : ring % 2 === 0 ? "#d9b47c" : "#bd9257";
+    ctx.beginPath();
+    ctx.arc(256, 256, ring * 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(90, 58, 26, 0.35)";
+  for (let i = 0; i < 72; i++) {
+    const angle = (i / 72) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(256 + Math.cos(angle) * 30, 256 + Math.sin(angle) * 30);
+    ctx.lineTo(256 + Math.cos(angle) * 256, 256 + Math.sin(angle) * 256);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 3000; i++) {
+    ctx.fillStyle = rng() > 0.5 ? "rgba(90,58,26,0.25)" : "rgba(255,240,210,0.25)";
+    ctx.fillRect(rng() * 512, rng() * 512, 2, 1);
+  }
+}, 41);
+
+const bowlTexture = canvasTexture(512, (ctx, rng) => {
+  const base = ctx.createLinearGradient(0, 0, 0, 512);
+  base.addColorStop(0, "#2a655f");
+  base.addColorStop(0.55, "#1f4d4a");
+  base.addColorStop(1, "#173a38");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = rng() > 0.5 ? "rgba(220, 245, 235, 0.16)" : "rgba(6, 30, 28, 0.22)";
+    ctx.beginPath();
+    ctx.arc(rng() * 512, rng() * 512, 0.7 + rng() * 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}, 53);
+bowlTexture.wrapS = THREE.RepeatWrapping;
+bowlTexture.repeat.set(4, 1);
+
+const limeTexture = canvasTexture(256, (ctx) => {
+  ctx.fillStyle = "#e8f3b8";
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = "#b7d94e";
+  for (let segment = 0; segment < 8; segment++) {
+    const a0 = (segment / 8) * Math.PI * 2 + 0.05;
+    const a1 = ((segment + 1) / 8) * Math.PI * 2 - 0.05;
+    ctx.beginPath();
+    ctx.moveTo(128, 128);
+    ctx.arc(128, 128, 104, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = "#4e7d1e";
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.arc(128, 128, 116, 0, Math.PI * 2);
+  ctx.stroke();
+}, 67);
+
 // Ground (the table; splash zone).
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(9, 64),
@@ -261,6 +367,114 @@ const ground = new THREE.Mesh(
 ground.position.z = -0.73;
 ground.receiveShadow = true;
 scene.add(ground);
+
+// Studio cyclorama backdrop, because a plain clear colour is for prototypes.
+const backdrop = new THREE.Mesh(
+  new THREE.SphereGeometry(16, 32, 20),
+  new THREE.MeshBasicMaterial({
+    map: canvasTexture(256, (ctx) => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, 256);
+      gradient.addColorStop(0, "#fbf6ea");
+      gradient.addColorStop(0.55, "#f3e7d2");
+      gradient.addColorStop(1, "#e2cdaa");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 256, 256);
+    }, 71),
+    side: THREE.BackSide,
+    fog: false,
+  }),
+);
+backdrop.position.z = 2;
+scene.add(backdrop);
+
+// Woven placemat under the bowl.
+const placemat = new THREE.Mesh(
+  new THREE.CircleGeometry(2.4, 72),
+  new THREE.MeshStandardMaterial({ map: placematTexture, roughness: 0.95 }),
+);
+placemat.position.z = -0.722;
+placemat.receiveShadow = true;
+scene.add(placemat);
+
+// Set dressing: crumbs, salt, cilantro. Nobody asked. Everybody notices.
+{
+  const scatterRng = mulberry32(97);
+  const crumbs = new THREE.InstancedMesh(
+    new THREE.TetrahedronGeometry(1),
+    new THREE.MeshStandardMaterial({ roughness: 0.9 }),
+    150,
+  );
+  const dummy = new THREE.Object3D();
+  const crumbColour = new THREE.Color();
+  for (let i = 0; i < 150; i++) {
+    const angle = scatterRng() * Math.PI * 2;
+    const radius = 1.85 + scatterRng() * 1.7;
+    dummy.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, -0.71);
+    dummy.rotation.set(scatterRng() * 3, scatterRng() * 3, scatterRng() * 3);
+    const scale = 0.012 + scatterRng() * 0.03;
+    dummy.scale.set(scale, scale, scale * 0.6);
+    dummy.updateMatrix();
+    crumbs.setMatrixAt(i, dummy.matrix);
+    crumbColour.set(scatterRng() > 0.72 ? 0xffffff : 0xd9a855);
+    crumbs.setColorAt(i, crumbColour);
+  }
+  crumbs.receiveShadow = true;
+  scene.add(crumbs);
+
+  const cilantro = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 10, 6),
+    new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.55 }),
+    46,
+  );
+  for (let i = 0; i < 46; i++) {
+    const angle = scatterRng() * Math.PI * 2;
+    const radius = 1.8 + scatterRng() * 1.5;
+    dummy.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, -0.712);
+    dummy.rotation.set(0, 0, scatterRng() * Math.PI * 2);
+    dummy.scale.set(0.055 + scatterRng() * 0.04, 0.032 + scatterRng() * 0.025, 0.008);
+    dummy.updateMatrix();
+    cilantro.setMatrixAt(i, dummy.matrix);
+  }
+  cilantro.castShadow = true;
+  scene.add(cilantro);
+}
+
+// A lime wedge, for scale and for clout.
+{
+  const lime = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 0.42, 0.17, 40, 1, false, 0, Math.PI),
+    [
+      new THREE.MeshPhysicalMaterial({ color: 0x4e7d1e, roughness: 0.35, clearcoat: 0.5 }),
+      new THREE.MeshPhysicalMaterial({ map: limeTexture, roughness: 0.25, clearcoat: 0.7 }),
+      new THREE.MeshPhysicalMaterial({ map: limeTexture, roughness: 0.25, clearcoat: 0.7 }),
+    ],
+  );
+  lime.rotation.x = Math.PI / 2;
+  lime.rotation.z = 0.7;
+  lime.position.set(2.25, -1.25, -0.63);
+  lime.castShadow = true;
+  lime.receiveShadow = true;
+  scene.add(lime);
+}
+
+// Fake volumetric light cone. AAA games have god rays; so do we, sort of.
+{
+  const cone = new THREE.Mesh(
+    new THREE.ConeGeometry(2.5, 7, 40, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0xffe6b8,
+      transparent: true,
+      opacity: 0.035,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    }),
+  );
+  cone.position.set(1.5, -1.1, 2.6);
+  cone.rotation.set(0.42, 0.24, 0);
+  scene.add(cone);
+}
 
 // Bowl as a lathe profile (lathe rotates about Y; rotate mesh so Y becomes Z).
 const bowlProfile: THREE.Vector2[] = [
@@ -276,7 +490,7 @@ const bowlProfile: THREE.Vector2[] = [
 const bowl = new THREE.Mesh(
   new THREE.LatheGeometry(bowlProfile, 96),
   new THREE.MeshPhysicalMaterial({
-    color: 0x1f4d4a,
+    map: bowlTexture,
     roughness: 0.18,
     clearcoat: 1,
     clearcoatRoughness: 0.12,
@@ -302,6 +516,17 @@ const bowlRim = new THREE.Mesh(
 bowlRim.position.z = 0.18;
 bowlRim.castShadow = true;
 scene.add(bowlRim);
+for (const [ringRadius, ringZ] of [
+  [1.462, -0.05],
+  [1.295, -0.35],
+] as const) {
+  const pinstripe = new THREE.Mesh(
+    new THREE.TorusGeometry(ringRadius, 0.011, 12, 128),
+    new THREE.MeshStandardMaterial({ color: 0xc9a24b, metalness: 1, roughness: 0.32 }),
+  );
+  pinstripe.position.z = ringZ;
+  scene.add(pinstripe);
+}
 
 // Salsa surface in the bowl.
 const salsaSurface = new THREE.Mesh(
@@ -332,6 +557,7 @@ const FATE_COLORS: Record<ParticleFate, THREE.Color> = {
 
 let particleMesh: THREE.InstancedMesh | null = null;
 let particleScales: Float32Array = new Float32Array(0);
+let particleRotations: Float32Array = new Float32Array(0);
 let trial: TrialResult | null = null;
 let frameFloat = 0;
 let replayPlaying = true;
@@ -364,6 +590,15 @@ function setReplay(choice: ReplayChoice): void {
     uvs[i * 2 + 1] = geo.positions[i * 3 + 1] / 3 + 0.5;
   }
   bufferGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  const vertexColours = new Float32Array((geo.positions.length / 3) * 3);
+  for (let i = 0; i < geo.positions.length / 3; i++) {
+    const radial = Math.sqrt(geo.positions[i * 3] ** 2 + geo.positions[i * 3 + 1] ** 2);
+    const toast = 1 - 0.34 * Math.max(0, Math.min(1, (radial - 0.72) / 0.55));
+    vertexColours[i * 3] = toast;
+    vertexColours[i * 3 + 1] = toast * 0.94;
+    vertexColours[i * 3 + 2] = toast * 0.86;
+  }
+  bufferGeo.setAttribute("color", new THREE.BufferAttribute(vertexColours, 3));
   bufferGeo.setIndex(new THREE.BufferAttribute(geo.indices, 1));
   bufferGeo.computeVertexNormals();
   chipMesh = new THREE.Mesh(
@@ -372,6 +607,7 @@ function setReplay(choice: ReplayChoice): void {
       map: tortillaTexture,
       bumpMap: tortillaTexture,
       bumpScale: 0.6,
+      vertexColors: true,
       roughness: 0.82,
       envMapIntensity: 0.35,
       side: THREE.DoubleSide,
@@ -392,6 +628,7 @@ function setReplay(choice: ReplayChoice): void {
   const radius = SALSA_PRESETS[settings.salsa].particleRadius;
   const scaleRng = mulberry32(hashSeed(settings.seed, "particle-scales"));
   particleScales = new Float32Array(count);
+  particleRotations = new Float32Array(count * 3);
   particleMesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(1, 20, 14),
     new THREE.MeshPhysicalMaterial({
@@ -406,7 +643,12 @@ function setReplay(choice: ReplayChoice): void {
   particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   trial.fates.forEach((fate, i) => {
     particleScales[i] = radius * (0.82 + scaleRng() * 0.45);
-    particleMesh?.setColorAt(i, FATE_COLORS[fate]);
+    particleRotations[i * 3] = scaleRng() * Math.PI * 2;
+    particleRotations[i * 3 + 1] = scaleRng() * Math.PI * 2;
+    particleRotations[i * 3 + 2] = scaleRng() * Math.PI * 2;
+    const varied = FATE_COLORS[fate].clone();
+    varied.offsetHSL((scaleRng() - 0.5) * 0.02, (scaleRng() - 0.5) * 0.08, (scaleRng() - 0.5) * 0.09);
+    particleMesh?.setColorAt(i, varied);
   });
   if (particleMesh.instanceColor) particleMesh.instanceColor.needsUpdate = true;
   scene.add(particleMesh);
@@ -475,13 +717,18 @@ function animate(): void {
           (frameNext.positions[i * 3 + 2] - frame.positions[i * 3 + 2]) * frac,
       );
       const scale = particleScales[i];
-      dummy.scale.set(scale, scale, scale * 0.8);
-      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(scale * 1.08, scale * 0.94, scale * 0.8);
+      dummy.rotation.set(
+        particleRotations[i * 3],
+        particleRotations[i * 3 + 1],
+        particleRotations[i * 3 + 2],
+      );
       dummy.updateMatrix();
       particleMesh.setMatrixAt(i, dummy.matrix);
     }
     particleMesh.instanceMatrix.needsUpdate = true;
   }
+  gradePass.uniforms.uTime.value = clock.elapsedTime;
   controls.update();
   composer.render();
 }
